@@ -13,6 +13,7 @@ secrets:
   - LAUNCHER_API_URL
   - LABS_API_URL
   - REST_API_URL
+  - ORCHARD_API_URL
 
 sites:
   - name: API Services
@@ -107,6 +108,11 @@ sites:
   #   icon: https://conscherry.com/projects/moneta-coin.png
   #   __dangerous__body_down_if_text_missing: '"ok":true'
   #   maxResponseTime: 4500
+  - name: Orchard
+    url: $ORCHARD_API_URL
+    icon: https://conscherry.com/projects/orchard-icon.png
+    __dangerous__body_down_if_text_missing: '"ok":true'
+    maxResponseTime: 4500
   - name: The Gobble Project
     url: https://playgobble.xyz
     maxResponseTime: 4500
