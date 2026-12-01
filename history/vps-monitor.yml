@@ -1,7 +1,7 @@
 url: $VPS_MONITOR_URL
 status: up
 code: 200
-responseTime: 483
-lastUpdated: 2026-11-30T04:04:35.642Z
+responseTime: 462
+lastUpdated: 2026-12-01T11:39:49.229Z
 startTime: 2026-11-02T18:39:54.343Z
 generator: Upptime <https://github.com/upptime/upptime>
