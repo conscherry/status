@@ -1,7 +1,7 @@
 url: $ORCHARD_API_URL
-status: down
+status: up
 code: 200
-responseTime: 232
-lastUpdated: 2026-12-02T18:05:55.200Z
+responseTime: 205
+lastUpdated: 2026-12-03T17:52:12.650Z
 startTime: 2026-11-29T18:45:43.985Z
 generator: Upptime <https://github.com/upptime/upptime>
