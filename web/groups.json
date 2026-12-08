@@ -4,7 +4,6 @@
     "services": [
       "Conscherry",
       "Dashboard",
-      "Helpdesk",
       "Hub Platform"
     ]
   },
@@ -18,7 +17,7 @@
       "Labs Bot",
       "Labs Project",
       "Launcher Project",
-      "Moneta Project",
+      "Orchard",
       "The Gobble Project"
     ]
   },

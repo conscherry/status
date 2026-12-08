@@ -1,0 +1,74 @@
+{
+  "Conscherry": {
+    "description": "The Conscherry website and accounts.",
+    "url": "https://conscherry.com",
+    "label": "Open website",
+    "icon": "https://conscherry.com/branding/Conscherry_Logo.png"
+  },
+  "Dashboard": {
+    "description": "Web dashboard for managing your Conscherry bots.",
+    "url": "https://dashboard.conscherry.com",
+    "label": "Open dashboard",
+    "icon": "https://conscherry.com/branding/Conscherry_Logo.png"
+  },
+  "Hub Platform": {
+    "icon": "https://conscherry.com/branding/Conscherry_Logo.png"
+  },
+  "Indenti Platform": {
+    "description": "Identity and security platform for sign-in and access.",
+    "url": "https://indenti.net",
+    "label": "Open Indenti"
+  },
+  "Indenti Portal": {
+    "description": "Management portal for Indenti.",
+    "url": "https://conscherry.com/projects/indenti",
+    "label": "Project page"
+  },
+  "KindBot Project": {
+    "description": "Discord bot for kudos, a shared journal, daily prompts and weekly challenges.",
+    "url": "https://conscherry.com/projects/kindbot",
+    "label": "Project page"
+  },
+  "Labs API Services": {
+    "description": "The API behind Discord Labs.",
+    "url": "https://conscherry.com/projects/labs",
+    "label": "Project page"
+  },
+  "Labs Bot": {
+    "description": "The Discord Labs bot.",
+    "url": "https://conscherry.com/projects/labs",
+    "label": "Project page"
+  },
+  "Labs Project": {
+    "description": "Bot discovery platform where communities find reviewed Discord bots.",
+    "url": "https://labs.conscherry.com",
+    "label": "Open Discord Labs"
+  },
+  "Launcher Project": {
+    "description": "Desktop game launcher with a library from every store, live stats and friends.",
+    "url": "https://conscherry.com/projects/launcher",
+    "label": "Project page"
+  },
+  "Orchard": {
+    "description": "Gaming diary with shelves, reviews, friends and sale watch.",
+    "url": "https://orchard.conscherry.com",
+    "label": "Open Orchard"
+  },
+  "The Gobble Project": {
+    "description": "Free browser puzzle adventure with 15 challenges and a final one.",
+    "url": "https://playgobble.xyz",
+    "label": "Play Gobble",
+    "icon": "https://conscherry.com/projects/gobble-logo.png"
+  },
+  "API Services": {
+    "description": "The API behind the Conscherry website.",
+    "icon": "https://conscherry.com/branding/Conscherry_Logo.png"
+  },
+  "REST API": {
+    "description": "Public REST API at api.conscherry.com.",
+    "icon": "https://conscherry.com/branding/Conscherry_Logo.png"
+  },
+  "VPS Monitor": {
+    "description": "Health feed for the server that runs the Discord bots."
+  }
+}

@@ -765,11 +765,17 @@ main.wrap {
   border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
 }
 
+.svc-top {
+  display: flex;
+  align-items: center;
+}
+
 .svc-head {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 0.85rem 1rem 0.55rem;
   border: 0;
   background: none;
@@ -777,6 +783,82 @@ main.wrap {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.svc-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid color-mix(in srgb, #27324d 16%, transparent);
+  border-radius: 0.45rem;
+  background: #f5f7fb;
+  overflow: hidden;
+}
+
+.svc-icon img {
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  object-fit: contain;
+}
+
+.svc-icon.is-letter::before {
+  content: attr(data-letter);
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #4a5372;
+}
+
+.svc-visit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin: 0.3rem 0.85rem 0 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--muted);
+}
+
+.svc-visit svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.svc-visit:hover {
+  border-color: var(--border-strong);
+  color: var(--primary);
+}
+
+.svc-visit:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.svc-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.85rem 0 0.1rem;
+}
+
+.svc-about p {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .svc-name {
@@ -956,7 +1038,7 @@ main.wrap {
   }
 
   .svc-name {
-    flex-basis: calc(100% - 2rem);
+    flex-basis: calc(100% - 4.6rem);
   }
 
   .region {

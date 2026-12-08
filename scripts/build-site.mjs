@@ -58,6 +58,7 @@ function parseSites(yml) {
 }
 
 const config = {};
+const rcIcons = {};
 for (const site of parseSites(await readFile(".upptimerc.yml", "utf8"))) {
   const slug = site.slug || slugByName[site.name];
   if (!slug) continue;
@@ -66,7 +67,77 @@ for (const site of parseSites(await readFile(".upptimerc.yml", "utf8"))) {
     maxResponseTime: site.maxResponseTime ? Number(site.maxResponseTime) : null,
     location: site.type === "globalping" ? site.location || "world" : null,
   };
+  if (site.icon) rcIcons[slug] = site.icon;
 }
+
+// web/services.json: optional per-service details. A service only gets a visit link if it
+// has a "url" here, so private services stay unlinked. Keys are service names or slugs.
+let services = {};
+try {
+  services = JSON.parse(await readFile("web/services.json", "utf8"));
+} catch (error) {
+  if (error.code !== "ENOENT") console.warn(`::warning file=web/services.json::${error.message}`);
+}
+await rm(`${out}/services.json`, { force: true });
+
+const byKey = new Map();
+for (const s of summary) {
+  byKey.set(s.name, s.slug);
+  byKey.set(s.slug, s.slug);
+}
+const iconSources = { ...rcIcons };
+for (const [key, entry] of Object.entries(services)) {
+  const slug = byKey.get(key);
+  if (!slug || !config[slug]) {
+    console.warn(`::warning file=web/services.json::"${key}" does not match any monitored service`);
+    continue;
+  }
+  if (entry.description) config[slug].description = String(entry.description);
+  if (entry.url) {
+    let ok = false;
+    try {
+      ok = new URL(entry.url).protocol === "https:";
+    } catch {}
+    if (ok) {
+      config[slug].url = entry.url;
+      config[slug].label = entry.label ? String(entry.label) : "Visit";
+    } else console.warn(`::warning file=web/services.json::"${key}" url must be a valid https link and was ignored`);
+  }
+  if (entry.icon) iconSources[slug] = entry.icon;
+}
+
+// Icons are copied into the site so they still show when conscherry.com is down.
+let sharp = null;
+try {
+  sharp = (await import("sharp")).default;
+} catch {}
+const iconTypes = { "image/png": "png", "image/webp": "webp", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg" };
+await mkdir(`${out}/icons`, { recursive: true });
+await Promise.all(
+  Object.entries(iconSources).map(async ([slug, source]) => {
+    try {
+      const url = new URL(source);
+      if (url.protocol !== "https:") throw new Error("not https");
+      const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      let ext = iconTypes[(res.headers.get("content-type") || "").split(";")[0].trim()];
+      if (!ext) throw new Error("not a supported image type");
+      let buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > 8 * 1024 * 1024) throw new Error("file is larger than 8 MB");
+      if (sharp && ext !== "svg" && ext !== "gif") {
+        try {
+          buf = await sharp(buf).resize(96, 96, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+          ext = "png";
+        } catch {}
+      }
+      await writeFile(`${out}/icons/${slug}.${ext}`, buf);
+      config[slug].icon = `icons/${slug}.${ext}`;
+    } catch (error) {
+      console.warn(`::warning::Icon for "${config[slug].name}" could not be copied (${error.message}); linking to ${source} instead`);
+      config[slug].icon = source;
+    }
+  }),
+);
 await writeFile(`${out}/data/config.json`, JSON.stringify(config));
 
 try {

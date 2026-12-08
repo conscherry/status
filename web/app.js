@@ -607,6 +607,31 @@
     return state.openSvc[p.slug] !== undefined ? state.openSvc[p.slug] : parentState(p).s !== "ok";
   }
 
+  function safeUrl(u) {
+    return typeof u === "string" && /^https:\/\//i.test(u) ? u : "";
+  }
+
+  function iconHtml(p) {
+    var cfg = state.config[p.slug] || {};
+    var letter = esc((p.name || "?").charAt(0).toUpperCase());
+    if (!cfg.icon) return '<span class="svc-icon is-letter" data-letter="' + letter + '" aria-hidden="true"></span>';
+    return '<span class="svc-icon" data-letter="' + letter + '" aria-hidden="true"><img src="' + esc(cfg.icon) + '" alt="" width="28" height="28" decoding="async"></span>';
+  }
+
+  function visitInfo(p) {
+    var cfg = state.config[p.slug] || {};
+    var url = safeUrl(cfg.url);
+    return url ? { url: url, label: cfg.label || "Visit" } : null;
+  }
+
+  function aboutHtml(p) {
+    var cfg = state.config[p.slug] || {};
+    var visit = visitInfo(p);
+    if (!cfg.description && !visit) return "";
+    return '<div class="svc-about">' + (cfg.description ? "<p>" + esc(cfg.description) + "</p>" : "") +
+      (visit ? '<a class="btn btn-sm" href="' + esc(visit.url) + '" target="_blank" rel="noopener noreferrer">' + svg("ext") + esc(visit.label) + "</a>" : "") + "</div>";
+  }
+
   function serviceRow(p) {
     var ps = parentState(p);
     var regs = state.model.regs[p.name] || [];
@@ -650,13 +675,15 @@
     var maintenanceHtml = maintenance.map(function (m) {
       return '<div class="maintenance-note"><strong>Maintenance in progress</strong><p>' + esc(m.inc.title) + '</p><p>Started ' + esc(fmtLocal(m.start)) + ' &middot; expected to end ' + esc(fmtLocal(m.end)) + '</p><a href="' + esc(m.inc.url) + '" target="_blank" rel="noopener">Maintenance details</a></div>';
     }).join("");
+    var visit = visitInfo(p);
     return '<article class="svc" data-slug="' + esc(p.slug) + '" data-s="' + ps.s + '">' +
-      '<button class="svc-head" type="button" aria-expanded="' + open + '" aria-controls="b-' + esc(p.slug) + '">' + svg("chev", "chev") +
+      '<div class="svc-top"><button class="svc-head" type="button" aria-expanded="' + open + '" aria-controls="b-' + esc(p.slug) + '">' + svg("chev", "chev") + iconHtml(p) +
       '<span class="svc-name">' + esc(p.name) + "</span>" + (ps.flag ? '<span class="svc-flag">' + esc(ps.flag) + "</span>" : "") +
       (maintenance.length ? '<span class="svc-maint-flag">Maintenance</span>' : "") +
       '<span class="svc-up">' + (up == null ? "No data" : fmtPct(up) + " uptime") + "</span></button>" +
+      (visit ? '<a class="svc-visit" href="' + esc(visit.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(visit.label + " (opens in a new tab)") + '" title="' + esc(visit.label) + '">' + svg("ext") + "</a>" : "") + "</div>" +
       '<div class="svc-bar">' + barHtml(days) + '<div class="bar-labels"><span>90 days ago</span><span>Today</span></div></div>' +
-      '<div class="svc-body" id="b-' + esc(p.slug) + '"' + (open ? "" : " hidden") + ">" + maintenanceHtml + months + regionHtml + launcherHtml + chart + facts +
+      '<div class="svc-body" id="b-' + esc(p.slug) + '"' + (open ? "" : " hidden") + ">" + aboutHtml(p) + maintenanceHtml + months + regionHtml + launcherHtml + chart + facts +
       (cfg.maxResponseTime ? '<p class="note">Counted as degraded when a response takes longer than ' + cfg.maxResponseTime + " ms.</p>" : "") + "</div></article>";
   }
 
@@ -999,13 +1026,22 @@
     return !open;
   }
 
+  app.addEventListener("error", function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== "IMG" || !img.closest) return;
+    var box = img.closest(".svc-icon");
+    if (!box) return;
+    box.classList.add("is-letter");
+    img.remove();
+  }, true);
+
   app.addEventListener("click", function (e) {
     var t = e.target;
     if (!t.closest) return;
     if (t.closest("[data-stop]")) return;
     var svcHead = t.closest(".svc-head");
     if (svcHead) {
-      var slug = svcHead.parentNode.getAttribute("data-slug");
+      var slug = svcHead.closest(".svc").getAttribute("data-slug");
       var nowOpen = toggle(svcHead, svcHead.getAttribute("aria-controls"));
       state.openSvc[slug] = nowOpen;
       if (nowOpen) renderChart(slug);

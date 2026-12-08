@@ -56,9 +56,6 @@ sites:
   - name: Dashboard
     url: https://dashboard.conscherry.com
     maxResponseTime: 4500
-  - name: Helpdesk
-    url: https://helpdesk.conscherry.com/
-    maxResponseTime: 4500
   - name: Hub Platform
     url: https://hub.conscherry.com
     maxResponseTime: 4500
