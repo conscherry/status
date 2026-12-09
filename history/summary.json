@@ -13,7 +13,7 @@
     "time": 245,
     "timeDay": 201,
     "timeWeek": 303,
-    "timeMonth": 228,
+    "timeMonth": 230,
     "timeYear": 245,
     "dailyMinutesDown": {}
   },
@@ -23,11 +23,11 @@
     "icon": "https://icons.duckduckgo.com/ip3/conscherry.com.ico",
     "slug": "api-services-eu",
     "status": "up",
-    "uptime": "91.22%",
+    "uptime": "91.36%",
     "uptimeDay": "100.00%",
     "uptimeWeek": "100.00%",
     "uptimeMonth": "100.00%",
-    "uptimeYear": "91.22%",
+    "uptimeYear": "91.36%",
     "time": 277,
     "timeDay": 327,
     "timeWeek": 352,
@@ -54,7 +54,7 @@
     "time": 313,
     "timeDay": 260,
     "timeWeek": 343,
-    "timeMonth": 320,
+    "timeMonth": 322,
     "timeYear": 313,
     "dailyMinutesDown": {}
   },
@@ -72,7 +72,7 @@
     "time": 247,
     "timeDay": 223,
     "timeWeek": 213,
-    "timeMonth": 247,
+    "timeMonth": 248,
     "timeYear": 247,
     "dailyMinutesDown": {
       "2026-11-06": 15
@@ -92,7 +92,7 @@
     "time": 547,
     "timeDay": 601,
     "timeWeek": 1030,
-    "timeMonth": 600,
+    "timeMonth": 613,
     "timeYear": 547,
     "dailyMinutesDown": {}
   },
@@ -102,15 +102,15 @@
     "icon": "https://icons.duckduckgo.com/ip3/conscherry.com.ico",
     "slug": "conscherry-eu",
     "status": "up",
-    "uptime": "91.22%",
+    "uptime": "91.36%",
     "uptimeDay": "100.00%",
     "uptimeWeek": "100.00%",
     "uptimeMonth": "100.00%",
-    "uptimeYear": "91.22%",
+    "uptimeYear": "91.36%",
     "time": 346,
     "timeDay": 366,
     "timeWeek": 633,
-    "timeMonth": 409,
+    "timeMonth": 413,
     "timeYear": 346,
     "dailyMinutesDown": {
       "2026-11-01": 1105,
@@ -133,7 +133,7 @@
     "time": 355,
     "timeDay": 315,
     "timeWeek": 370,
-    "timeMonth": 313,
+    "timeMonth": 310,
     "timeYear": 355,
     "dailyMinutesDown": {}
   },
@@ -151,7 +151,7 @@
     "time": 351,
     "timeDay": 308,
     "timeWeek": 429,
-    "timeMonth": 355,
+    "timeMonth": 357,
     "timeYear": 351,
     "dailyMinutesDown": {}
   },
@@ -169,7 +169,7 @@
     "time": 253,
     "timeDay": 208,
     "timeWeek": 268,
-    "timeMonth": 248,
+    "timeMonth": 242,
     "timeYear": 253,
     "dailyMinutesDown": {}
   },
@@ -205,7 +205,7 @@
     "time": 250,
     "timeDay": 258,
     "timeWeek": 295,
-    "timeMonth": 242,
+    "timeMonth": 237,
     "timeYear": 250,
     "dailyMinutesDown": {
       "2026-11-01": 34
@@ -217,15 +217,15 @@
     "icon": "https://conscherry.com/projects/kindbot-icon.png",
     "slug": "kind-bot-project",
     "status": "up",
-    "uptime": "99.58%",
+    "uptime": "99.59%",
     "uptimeDay": "100.00%",
     "uptimeWeek": "100.00%",
-    "uptimeMonth": "99.49%",
-    "uptimeYear": "99.58%",
+    "uptimeMonth": "100.00%",
+    "uptimeYear": "99.59%",
     "time": 218,
     "timeDay": 205,
     "timeWeek": 190,
-    "timeMonth": 220,
+    "timeMonth": 221,
     "timeYear": 218,
     "dailyMinutesDown": {
       "2026-11-08": 223
@@ -245,7 +245,7 @@
     "time": 416,
     "timeDay": 351,
     "timeWeek": 410,
-    "timeMonth": 350,
+    "timeMonth": 351,
     "timeYear": 416,
     "dailyMinutesDown": {}
   },
@@ -254,20 +254,21 @@
     "url": "$LABS_BOT_API_URL",
     "icon": "https://conscherry.com/projects/discordlabs.png",
     "slug": "labs-bot",
-    "status": "up",
-    "uptime": "95.89%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "100.00%",
-    "uptimeMonth": "95.62%",
-    "uptimeYear": "95.89%",
+    "status": "down",
+    "uptime": "95.97%",
+    "uptimeDay": "99.96%",
+    "uptimeWeek": "99.99%",
+    "uptimeMonth": "95.61%",
+    "uptimeYear": "95.97%",
     "time": 185,
     "timeDay": 225,
     "timeWeek": 202,
-    "timeMonth": 180,
+    "timeMonth": 182,
     "timeYear": 185,
     "dailyMinutesDown": {
       "2026-11-14": 923,
-      "2026-11-13": 997
+      "2026-11-13": 997,
+      "2026-12-09": 1
     }
   },
   {
@@ -284,7 +285,7 @@
     "time": 816,
     "timeDay": 563,
     "timeWeek": 606,
-    "timeMonth": 539,
+    "timeMonth": 543,
     "timeYear": 816,
     "dailyMinutesDown": {}
   },
@@ -302,7 +303,7 @@
     "time": 310,
     "timeDay": 302,
     "timeWeek": 319,
-    "timeMonth": 303,
+    "timeMonth": 302,
     "timeYear": 310,
     "dailyMinutesDown": {}
   },
@@ -320,7 +321,7 @@
     "time": 295,
     "timeDay": 303,
     "timeWeek": 334,
-    "timeMonth": 307,
+    "timeMonth": 306,
     "timeYear": 295,
     "dailyMinutesDown": {}
   },
@@ -338,7 +339,7 @@
     "time": 238,
     "timeDay": 115,
     "timeWeek": 187,
-    "timeMonth": 154,
+    "timeMonth": 156,
     "timeYear": 238,
     "dailyMinutesDown": {}
   },
@@ -348,14 +349,14 @@
     "icon": "https://conscherry.com/projects/orchard-icon.png",
     "slug": "orchard",
     "status": "up",
-    "uptime": "82.68%",
+    "uptime": "83.85%",
     "uptimeDay": "100.00%",
-    "uptimeWeek": "78.07%",
-    "uptimeMonth": "82.68%",
-    "uptimeYear": "82.68%",
+    "uptimeWeek": "79.17%",
+    "uptimeMonth": "83.85%",
+    "uptimeYear": "83.85%",
     "time": 234,
     "timeDay": 145,
-    "timeWeek": 240,
+    "timeWeek": 254,
     "timeMonth": 234,
     "timeYear": 234,
     "dailyMinutesDown": {
@@ -377,7 +378,7 @@
     "time": 378,
     "timeDay": 274,
     "timeWeek": 309,
-    "timeMonth": 270,
+    "timeMonth": 272,
     "timeYear": 378,
     "dailyMinutesDown": {}
   },
@@ -395,7 +396,7 @@
     "time": 394,
     "timeDay": 387,
     "timeWeek": 424,
-    "timeMonth": 404,
+    "timeMonth": 407,
     "timeYear": 394,
     "dailyMinutesDown": {}
   },
@@ -422,16 +423,16 @@
     "url": "$VPS_MONITOR_URL",
     "icon": "https://conscherry.com/branding/Conscherry_Logo.png",
     "slug": "vps-monitor",
-    "status": "up",
-    "uptime": "57.91%",
-    "uptimeDay": "100.00%",
+    "status": "down",
+    "uptime": "58.65%",
+    "uptimeDay": "99.98%",
     "uptimeWeek": "100.00%",
-    "uptimeMonth": "50.41%",
-    "uptimeYear": "57.91%",
+    "uptimeMonth": "50.91%",
+    "uptimeYear": "58.65%",
     "time": 509,
     "timeDay": 567,
     "timeWeek": 475,
-    "timeMonth": 517,
+    "timeMonth": 519,
     "timeYear": 509,
     "dailyMinutesDown": {
       "2026-11-02": 16,
@@ -451,7 +452,8 @@
       "2026-11-15": 1440,
       "2026-11-14": 1440,
       "2026-11-13": 1440,
-      "2026-11-12": 1200
+      "2026-11-12": 1200,
+      "2026-12-09": 0
     }
   }
 ]
