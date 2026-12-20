@@ -1,7 +1,7 @@
 url: https://api.conscherry.com/health
-status: up
-code: 200
-responseTime: 153
-lastUpdated: 2026-12-20T01:46:09.613Z
+status: down
+code: 429
+responseTime: 54
+lastUpdated: 2026-12-20T20:45:29.539Z
 startTime: 2026-11-06T17:10:18.638Z
 generator: Upptime <https://github.com/upptime/upptime>
