@@ -257,12 +257,12 @@
     "url": "$LABS_BOT_API_URL",
     "icon": "https://conscherry.com/projects/discordlabs.png",
     "slug": "labs-bot",
-    "status": "up",
-    "uptime": "94.20%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "100.00%",
+    "status": "down",
+    "uptime": "94.21%",
+    "uptimeDay": "99.96%",
+    "uptimeWeek": "99.99%",
     "uptimeMonth": "95.23%",
-    "uptimeYear": "94.20%",
+    "uptimeYear": "94.21%",
     "time": 191,
     "timeDay": 315,
     "timeWeek": 210,
@@ -273,7 +273,8 @@
       "2026-11-13": 997,
       "2026-12-09": 897,
       "2026-12-14": 349,
-      "2026-12-13": 843
+      "2026-12-13": 843,
+      "2026-12-24": 1
     }
   },
   {
@@ -354,11 +355,11 @@
     "icon": "https://conscherry.com/projects/orchard-icon.png",
     "slug": "orchard",
     "status": "up",
-    "uptime": "93.72%",
+    "uptime": "93.73%",
     "uptimeDay": "100.00%",
     "uptimeWeek": "100.00%",
-    "uptimeMonth": "93.72%",
-    "uptimeYear": "93.72%",
+    "uptimeMonth": "93.73%",
+    "uptimeYear": "93.73%",
     "time": 219,
     "timeDay": 97,
     "timeWeek": 162,
@@ -428,11 +429,11 @@
     "url": "$VPS_MONITOR_URL",
     "icon": "https://conscherry.com/branding/Conscherry_Logo.png",
     "slug": "vps-monitor",
-    "status": "up",
+    "status": "down",
     "uptime": "67.85%",
-    "uptimeDay": "100.00%",
+    "uptimeDay": "99.98%",
     "uptimeWeek": "100.00%",
-    "uptimeMonth": "85.84%",
+    "uptimeMonth": "85.87%",
     "uptimeYear": "67.85%",
     "time": 481,
     "timeDay": 110,
@@ -460,7 +461,8 @@
       "2026-11-12": 1200,
       "2026-12-09": 897,
       "2026-12-14": 349,
-      "2026-12-13": 842
+      "2026-12-13": 842,
+      "2026-12-24": 0
     }
   }
 ]
