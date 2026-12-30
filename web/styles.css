@@ -741,10 +741,24 @@ main.wrap {
   margin-top: 1rem;
 }
 
-.group-title {
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
   margin: 2.25rem 0 0.6rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.group-head a:hover {
+  color: var(--foreground);
+}
+
+.group-title {
   font-size: 1.2rem;
   font-weight: 700;
+  color: var(--foreground);
 }
 
 .svc {
@@ -773,10 +787,10 @@ main.wrap {
 .svc-head {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.8rem;
   flex: 1;
   min-width: 0;
-  padding: 0.85rem 1rem 0.55rem;
+  padding: 0.85rem 1rem 0.7rem;
   border: 0;
   background: none;
   color: inherit;
@@ -790,25 +804,29 @@ main.wrap {
   flex: none;
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid color-mix(in srgb, #27324d 16%, transparent);
-  border-radius: 0.45rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.65rem;
   background: #f5f7fb;
+  box-shadow: 0 0 0 1px var(--border);
   overflow: hidden;
 }
 
 .svc-icon img {
   width: 100%;
   height: 100%;
-  padding: 2px;
+  padding: 3px;
   object-fit: contain;
+}
+
+.svc-icon.is-tile img {
+  padding: 0;
 }
 
 .svc-icon.is-letter::before {
   content: attr(data-letter);
   font-family: var(--font-heading);
-  font-size: 0.85rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: #4a5372;
 }
@@ -819,10 +837,20 @@ main.wrap {
   place-items: center;
   width: 1.9rem;
   height: 1.9rem;
-  margin: 0.3rem 0.85rem 0 0;
+  margin: 0.15rem 1rem 0 0;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   color: var(--muted);
+}
+
+.svc-head:hover .svc-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.svc-head:hover .svc-flag {
+  text-decoration: none;
 }
 
 .svc-visit svg {
@@ -865,10 +893,28 @@ main.wrap {
   flex: 1;
   min-width: 0;
   font-weight: 600;
+  line-height: 1.35;
 }
 
 .svc-flag {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.svc-flag::before {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--state);
+}
+
+.svc:not([data-s="ok"]) .svc-flag {
   font-weight: 600;
   color: color-mix(in srgb, var(--state) 80%, var(--foreground));
 }
@@ -912,13 +958,13 @@ main.wrap {
 }
 
 .svc-bar {
-  padding: 0 1rem 0.2rem;
+  padding: 0 1rem 1rem;
 }
 
 .bar {
   display: flex;
   gap: 3px;
-  height: 0.4rem;
+  height: 0.45rem;
 }
 
 .seg {
@@ -947,14 +993,6 @@ main.wrap {
 .seg:hover {
   filter: brightness(1.15);
   transform: scaleY(1.5);
-}
-
-.bar-labels {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.4rem 0 0.8rem;
-  font-size: 0.68rem;
-  color: var(--muted);
 }
 
 .svc-body {
@@ -1034,11 +1072,16 @@ main.wrap {
 
 @media (max-width: 520px) {
   .svc-head {
-    flex-wrap: wrap;
+    gap: 0.7rem;
+    padding-right: 0.7rem;
   }
 
-  .svc-name {
-    flex-basis: calc(100% - 4.6rem);
+  .svc-up-word {
+    display: none;
+  }
+
+  .svc-visit {
+    margin-right: 0.8rem;
   }
 
   .region {
@@ -1565,10 +1608,4 @@ main.wrap {
 .band-key {
   background: color-mix(in srgb, var(--bad) 25%, transparent);
   border: 1px solid var(--bad);
-}
-
-.chart-note {
-  flex-basis: 100%;
-  color: var(--muted);
-  font-size: 0.75rem;
 }

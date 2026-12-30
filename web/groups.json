@@ -8,24 +8,29 @@
     ]
   },
   {
-    "name": "Projects",
+    "name": "Apps",
     "services": [
-      "Indenti Platform",
-      "Indenti Portal",
-      "KindBot Project",
-      "Labs API Services",
-      "Labs Bot",
-      "Labs Project",
-      "Launcher Project",
       "Orchard",
-      "The Gobble Project"
+      "Labs Project",
+      "The Gobble Project",
+      "Launcher Project",
+      "Indenti Platform",
+      "Indenti Portal"
     ]
   },
   {
-    "name": "Infrastructure",
+    "name": "Discord bots",
+    "services": [
+      "KindBot Project",
+      "Labs Bot"
+    ]
+  },
+  {
+    "name": "APIs and server",
     "services": [
       "API Services",
       "REST API",
+      "Labs API Services",
       "VPS Monitor"
     ]
   }

@@ -8,6 +8,7 @@
   var DAYS = 90;
   var REFRESH_MS = 60000;
   var SERIES_MS = 600000;
+  var GITHUB_MS = 300000;
   var PAGE_SIZE = 15;
   var REGION_RE = /^(.*) \(([^)]+)\)$/;
   var STATE_LABEL = { ok: "Operational", warn: "Degraded", bad: "Outage" };
@@ -27,7 +28,7 @@
   var state = {
     summary: null, groups: null, launcher: null, meta: {}, config: {}, series: null, seriesAt: 0, incidents: null, incidentsFailed: false,
     fetchedAt: null, historyShown: PAGE_SIZE, comments: {}, range: {}, model: null, loading: false,
-    cal: null, openSvc: {}, openInc: {}, logo: null
+    githubAt: 0, lastCheck: null, incCache: null, cal: null, openSvc: {}, openInc: {}, logo: null
   };
   var themePref = "dark";
 
@@ -94,12 +95,41 @@
     return Math.round(h / 24) + " days ago";
   }
 
-  function fmtPct(v) { return v == null ? "n/a" : (v >= 99.995 ? 100 : v).toFixed(2) + "%"; }
+  function fmtPct(v) { return v == null ? "No data" : v >= 99.995 ? "100%" : v.toFixed(2) + "%"; }
   function pctNum(s) { var n = parseFloat(String(s).replace("%", "")); return isNaN(n) ? null : n; }
   function cleanTitle(t) { return String(t || "").replace(/^[^\p{L}\p{N}]+/u, "").trim(); }
 
-  function shortRegion(label) {
-    return label;
+  function display(name) {
+    var region = REGION_RE.exec(name);
+    var base = region ? region[1] : name;
+    var title = base;
+    Object.keys(state.config).forEach(function (slug) {
+      var c = state.config[slug];
+      if (c.name === base && c.title) title = c.title;
+    });
+    return title + (region ? " (" + region[2] + ")" : "");
+  }
+
+  function limitedMinutes(site, from, to) {
+    var sum = 0;
+    incidentList().forEach(function (i) {
+      if (!i.limited || i.services.indexOf(site.name) === -1) return;
+      var a = Math.max(from, new Date(i.created).getTime());
+      var b = Math.min(to, i.closed ? new Date(i.closed).getTime() : Date.now());
+      if (b > a) sum += (b - a) / 60000;
+    });
+    return sum;
+  }
+
+  function isLimited(site) {
+    return site.status === "down" && incidentList().some(function (i) { return i.open && i.limited && i.services.indexOf(site.name) !== -1; });
+  }
+
+  function uptimeToday(site) {
+    var raw = pctNum(site.uptimeDay);
+    if (raw == null) return null;
+    var now = Date.now();
+    return Math.min(100, raw + limitedMinutes(site, now - 86400000, now) / 1440 * 100);
   }
 
   function buildModel() {
@@ -114,6 +144,7 @@
       else parents.push(s);
     });
     state.model = { list: list, parents: parents, regs: regs };
+    state.incCache = null;
   }
 
   function siteState(site) {
@@ -127,6 +158,7 @@
 
   function parentState(p) {
     var regs = state.model.regs[p.name] || [];
+    if (isLimited(p)) return { s: "ok", flag: "Check was rate limited" };
     if (p.status === "down") return { s: "bad", flag: "Outage" };
     if (p.status === "degraded") return { s: "warn", flag: "Degraded" };
     var bad = regs.filter(function (r) { return r.site.status === "down"; });
@@ -145,7 +177,7 @@
     var st = P.map(parentState);
     var down = st.filter(function (x) { return x.s === "bad"; }).length;
     var warn = st.filter(function (x) { return x.s === "warn"; }).length;
-    var active = incidentList().filter(function (i) { return i.open && !i.maintenance; });
+    var active = incidentList().filter(function (i) { return i.open && !i.maintenance && !i.limited; });
     var incidentDown = active.filter(function (i) { return !i.degraded && i.httpCode !== "403" && i.httpCode !== "1020"; }).length;
     var incidentWarn = active.length - incidentDown;
     if (P.length && down === P.length) return { s: "bad", title: "Major outage", text: "All services are down" };
@@ -168,7 +200,7 @@
     if (maintenance.length) {
       var services = [];
       maintenance.forEach(function (m) {
-        m.inc.services.forEach(function (name) { if (services.indexOf(name) === -1) services.push(name); });
+        m.inc.names.forEach(function (name) { if (services.indexOf(name) === -1) services.push(name); });
       });
       return {
         s: "warn",
@@ -181,7 +213,7 @@
 
   function issueCount() {
     var affected = state.model.parents.filter(function (p) { return parentState(p).s !== "ok"; }).length;
-    var active = incidentList().filter(function (i) { return i.open && !i.maintenance; }).length;
+    var active = incidentList().filter(function (i) { return i.open && !i.maintenance && !i.limited; }).length;
     return Math.max(affected, active);
   }
 
@@ -193,6 +225,8 @@
     var valid = Math.max(0, (to - from) / 60000);
     if (valid <= 0) return { key: dayKey(ds), s: "none", mins: 0, valid: 0 };
     var mins = Math.min((site.dailyMinutesDown || {})[dayKey(ds)] || 0, valid);
+    if (mins) mins = Math.max(0, mins - limitedMinutes(site, from, to));
+    if (mins < 1) mins = 0;
     return { key: dayKey(ds), s: mins <= 0 ? "ok" : mins < 60 ? "warn" : "bad", mins: mins, valid: valid };
   }
 
@@ -230,7 +264,8 @@
   }
 
   function barHtml(days) {
-    return '<div class="bar">' + runsOf(days).map(function (r) {
+    var up = sumUptime(days);
+    return '<div class="bar" role="img" aria-label="' + (up == null ? "No data" : fmtPct(up) + " uptime") + '">' + runsOf(days).map(function (r) {
       return '<i class="seg" data-s="' + (r.s === "ok" ? "" : r.s) + '" style="flex-grow:' + r.len + '" data-from="' + r.from + '" data-to="' + r.to + '" data-m="' + Math.round(r.mins) + '"></i>';
     }).join("") + "</div>";
   }
@@ -293,11 +328,16 @@
     var rt = /Response time:\s*`?(\d+)`?\s*ms/i.exec(body);
     inc.httpCode = code ? code[1] : null;
     inc.responseTime = rt ? rt[1] : null;
+    inc.names = inc.services.map(display);
+    inc.services.forEach(function (name, i) { inc.title = inc.title.replace(name, inc.names[i]); });
+    inc.limited = !maintenance && inc.httpCode === "429";
+    if (inc.limited && inc.names.length) inc.title = inc.names[0] + " rate limited the monitor";
     return inc;
   }
 
   function incidentList() {
-    return (state.incidents || [])
+    if (state.incCache) return state.incCache;
+    state.incCache = (state.incidents || [])
       .filter(function (i) { return !i.pull_request; })
       .filter(function (i) {
         var labels = (i.labels || []).map(function (l) { return typeof l === "string" ? l : l.name; });
@@ -305,6 +345,7 @@
       })
       .map(normalizeIncident)
       .sort(function (a, b) { return new Date(b.created) - new Date(a.created); });
+    return state.incCache;
   }
 
   function maintItems() {
@@ -336,7 +377,7 @@
 
   function updatesFor(inc, comments) {
     var items = [];
-    var who = inc.services.length ? inc.services.join(", ") : "A service";
+    var who = inc.names.length ? inc.names.join(", ") : "The service";
     if (inc.maintenance) {
       items.push({ t: "info", label: "Scheduled", time: inc.created, text: "Planned maintenance from " + fmtUtc(inc.start) + (inc.end ? " to " + fmtUtc(inc.end) : "") + "." });
     } else {
@@ -356,7 +397,7 @@
       } else if (code === 408 || code === 504) {
         detail = "The request timed out (HTTP " + code + ").";
       } else if (code === 429) {
-        detail = "The endpoint returned HTTP 429 (too many requests).";
+        detail = who + " was up, but it turned the monitor away for sending too many requests (HTTP 429). This is not counted as downtime.";
       } else if (code >= 500 && code <= 599) {
         detail = "The endpoint returned HTTP " + code + " (server error).";
       } else if (code >= 400 && code <= 499) {
@@ -369,28 +410,28 @@
         detail = who + " is not responding.";
       }
       if (code !== 0 && inc.responseTime && Number(inc.responseTime) > 0) detail += " Response time: " + inc.responseTime + " ms.";
-      if (!inc.cause) detail += " Root cause has not been confirmed.";
+      if (!inc.cause && !inc.limited) detail += " Root cause has not been confirmed.";
       var context = [];
       if (inc.impact) context.push("Customer impact: " + inc.impact);
       if (inc.cause) context.push("Reported cause: " + inc.cause);
       if (inc.workaround) context.push("Workaround: " + inc.workaround);
       if (inc.nextUpdate) context.push("Next update: " + inc.nextUpdate);
       items.push({
-        t: inc.degraded ? "warn" : "bad",
-        label: "Investigating",
+        t: inc.limited ? "info" : inc.degraded ? "warn" : "bad",
+        label: inc.limited ? "Check refused" : "Investigating",
         time: inc.created,
         text: detail + " Detected by automated monitoring." + (context.length ? "\n\n" + context.join("\n") : "")
       });
     }
     (comments || []).forEach(function (c) {
       if (isBot(c)) {
-        if (/resolved|back online|is back/i.test(c.body || "")) items.push({ t: "ok", label: "Resolved", time: c.created_at, text: who + " is back online." });
+        if (/resolved|back online|is back/i.test(c.body || "")) items.push({ t: "ok", label: "Resolved", time: c.created_at, text: inc.limited ? "Checks are getting through again." : who + " is back online." });
         return;
       }
       items.push({ t: "info", label: "Update", time: c.created_at, text: String(c.body || "").trim() });
     });
     if (!inc.open && !items.some(function (i) { return i.label === "Resolved"; })) {
-      items.push({ t: "ok", label: inc.maintenance ? "Completed" : "Resolved", time: inc.closed, text: inc.maintenance ? "Maintenance has finished." : who + " is back online." });
+      items.push({ t: "ok", label: inc.maintenance ? "Completed" : "Resolved", time: inc.closed, text: inc.maintenance ? "Maintenance has finished." : inc.limited ? "Checks are getting through again." : who + " is back online." });
     }
     return items.sort(function (a, b) { return new Date(b.time) - new Date(a.time); });
   }
@@ -443,8 +484,6 @@
     return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
 
-  var RANGE_NAMES = { "24h": "24 hours", "7d": "7 days", "90d": "90 days" };
-
   function plottable(slug, range) {
     var n = 0;
     chartItems(slug).forEach(function (it) {
@@ -454,16 +493,9 @@
   }
 
   function pickRange(slug, wanted) {
-    if (plottable(slug, wanted) >= 2) return { range: wanted, note: "" };
-    var order = ["24h", "7d", "90d"];
-    var at = order.indexOf(wanted);
-    var tries = order.slice(at + 1).concat(order.slice(0, at).reverse());
-    for (var i = 0; i < tries.length; i++) {
-      if (plottable(slug, tries[i]) >= 2) {
-        return { range: tries[i], note: "No successful checks in the last " + RANGE_NAMES[wanted] + ". Showing the last " + RANGE_NAMES[tries[i]] + "." };
-      }
-    }
-    return { range: wanted, note: "" };
+    var order = [wanted, "7d", "90d", "24h"];
+    for (var i = 0; i < order.length; i++) if (plottable(slug, order[i]) >= 3) return order[i];
+    return plottable(slug, "90d") >= 2 ? "90d" : wanted;
   }
 
   function lastKnown(slug) {
@@ -474,9 +506,11 @@
   function renderChart(slug) {
     var box = app.querySelector('.svc[data-slug="' + slug + '"] .chart-wrap');
     if (!box) return;
-    var picked = pickRange(slug, state.range[slug] || "24h");
-    var range = picked.range;
-    box.querySelectorAll("[data-range]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-range") === range)); });
+    var range = pickRange(slug, state.range[slug] || "7d");
+    box.querySelectorAll("[data-range]").forEach(function (b) {
+      b.hidden = b.getAttribute("data-range") !== range && plottable(slug, b.getAttribute("data-range")) < 3;
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-range") === range));
+    });
     var items = chartItems(slug).map(function (it) {
       it.pts = seriesRange(it.slug, range) || [];
       return it;
@@ -539,21 +573,24 @@
     });
     items.forEach(function (it, idx) {
       var d = "";
-      var pen = false;
-      var first = null;
-      var last = null;
-      it.pts.forEach(function (p) {
-        if (p[1] == null) { pen = false; return; }
-        var x = X(p[0]);
-        d += (pen ? "L" : "M") + x.toFixed(1) + " " + Y(p[1]).toFixed(1);
-        pen = true;
-        if (first == null) first = x;
-        last = x;
-      });
+      var area = "";
+      var dots = "";
       var color = "var(--" + it.cls + ")";
-      if (items.length === 1 && first != null) {
-        out += '<path d="' + d + "L" + last.toFixed(1) + " " + Y(0) + "L" + first.toFixed(1) + " " + Y(0) + 'Z" fill="' + color + '" opacity="0.1"/>';
+      var run = [];
+      function endRun() {
+        if (!run.length) return;
+        d += "M" + run.join("L");
+        if (run.length === 1) dots += '<circle cx="' + run[0].split(" ")[0] + '" cy="' + run[0].split(" ")[1] + '" r="2.4" fill="' + color + '"/>';
+        else area += "M" + run[0].split(" ")[0] + " " + Y(0) + "L" + run.join("L") + "L" + run[run.length - 1].split(" ")[0] + " " + Y(0) + "Z";
+        run = [];
       }
+      it.pts.forEach(function (p) {
+        if (p[1] == null) endRun();
+        else run.push(X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1));
+      });
+      endRun();
+      if (items.length === 1 && area) out += '<path d="' + area + '" fill="' + color + '" opacity="0.1"/>';
+      out += dots;
       out += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + (idx === 0 ? 1.8 : 1.4) + '" stroke-linecap="round" stroke-linejoin="round"/>';
     });
     chart.innerHTML = out + '</svg><div class="cursor" hidden></div>';
@@ -565,8 +602,7 @@
       stats = "<span>Average <strong>" + Math.round(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) + " ms</strong></span><span>Fastest <strong>" + Math.min.apply(null, vals) + " ms</strong></span><span>Slowest <strong>" + Math.max.apply(null, vals) + " ms</strong></span>";
     }
     var downKey = anyDown ? '<span class="key"><i class="band-key"></i>Check failed</span>' : "";
-    var noteHtml = picked.note ? '<span class="chart-note">' + esc(picked.note) + "</span>" : "";
-    foot.innerHTML = noteHtml + legend + downKey + stats;
+    foot.innerHTML = legend + downKey + stats;
   }
 
   function chartHover(chart, clientX) {
@@ -613,9 +649,9 @@
 
   function iconHtml(p) {
     var cfg = state.config[p.slug] || {};
-    var letter = esc((p.name || "?").charAt(0).toUpperCase());
+    var letter = esc((display(p.name) || "?").charAt(0).toUpperCase());
     if (!cfg.icon) return '<span class="svc-icon is-letter" data-letter="' + letter + '" aria-hidden="true"></span>';
-    return '<span class="svc-icon" data-letter="' + letter + '" aria-hidden="true"><img src="' + esc(cfg.icon) + '" alt="" width="28" height="28" decoding="async"></span>';
+    return '<span class="svc-icon' + (cfg.tile ? " is-tile" : "") + '" data-letter="' + letter + '" aria-hidden="true"><img src="' + esc(cfg.icon) + '" alt="" width="40" height="40" decoding="async"></span>';
   }
 
   function visitInfo(p) {
@@ -649,46 +685,47 @@
     for (var i = 3; i >= 0; i--) {
       var d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
       var md = monthDays(p, d.getUTCFullYear(), d.getUTCMonth());
-      months += '<div class="month"><span>' + d.toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }) + "</span><span>" + (sumUptime(md) == null ? "No data" : fmtPct(sumUptime(md))) + "</span></div>" + barHtml(md);
+      if (sumUptime(md) == null) continue;
+      months += '<div class="month"><span>' + d.toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }) + "</span><span>" + fmtPct(sumUptime(md)) + "</span></div>" + barHtml(md);
     }
     var regionHtml = "";
     if (regs.length) {
       regionHtml = '<div class="sub">Checked from</div><div class="regions">' + [{ label: "United States", site: p }].concat(regs).map(function (x) {
         var s = siteState(x.site);
-        var u = pctNum(x.site.uptimeDay);
-        return '<div class="region"><span>' + esc(x.label) + '</span><span class="st" data-s="' + s + '">' + (isBlocked(x.site) ? "Blocked (403)" : STATE_LABEL[s]) + '</span><span class="num">' + fmtPct(u) + ' today</span><span class="num">' + (x.site.timeDay ? x.site.timeDay + " ms" : "n/a") + "</span></div>";
+        var u = uptimeToday(x.site);
+        return '<div class="region"><span>' + esc(x.label) + '</span><span class="st" data-s="' + s + '">' + (isBlocked(x.site) ? "Blocked (403)" : STATE_LABEL[s]) + '</span><span class="num">' + fmtPct(u) + ', 24h</span><span class="num">' + (x.site.timeDay ? x.site.timeDay + " ms" : "n/a") + "</span></div>";
       }).join("") + "</div>";
     }
     var hasSeries = seriesRange(p.slug, "24h") || seriesRange(p.slug, "7d") || seriesRange(p.slug, "90d");
-    var chart = hasSeries ? '<div class="chart-wrap"><div class="chart-top"><div class="sub">Response time</div><div class="range" role="group" aria-label="Range"><button type="button" data-range="24h" aria-pressed="true">24h</button><button type="button" data-range="7d" aria-pressed="false">7d</button><button type="button" data-range="90d" aria-pressed="false">90d</button></div></div><div class="chart"></div><div class="chart-foot"></div></div>' : "";
+    var chart = hasSeries ? '<div class="chart-wrap"><div class="chart-top"><div class="sub">Response time</div><div class="range" role="group" aria-label="Range"><button type="button" data-range="24h" aria-pressed="false">24h</button><button type="button" data-range="7d" aria-pressed="true">7d</button><button type="button" data-range="90d" aria-pressed="false">90d</button></div></div><div class="chart"></div><div class="chart-foot"></div></div>' : "";
     var cfg = state.config[p.slug] || {};
-    var up2 = function (v) { return fmtPct(pctNum(v)); };
     var launcherHtml = "";
     if (p.slug === "launcher-project" && state.launcher && state.launcher.launchers) {
       var L = state.launcher;
       var rate = L.requests && L.requests.failureRate != null ? Math.round((1 - L.requests.failureRate) * 1000) / 10 + "%" : "n/a";
       launcherHtml = '<div class="sub">Launcher right now</div><dl class="facts"><div class="fact"><dt>Launchers online</dt><dd>' + esc(L.launchers.onlineNow) + '</dd></div><div class="fact"><dt>Latest version</dt><dd>' + esc(L.latestRelease ? "v" + L.latestRelease.version : "n/a") + '</dd></div><div class="fact"><dt>Requests succeeding</dt><dd>' + esc(rate) + '</dd></div><div class="fact"><dt>Database</dt><dd>' + (L.database && L.database.ok ? esc(L.database.latencyMs) + " ms" : "Down") + "</dd></div></dl>";
     }
-    var lastChecked = (state.meta[p.slug] || {}).lastUpdated;
-    var checkedAt = lastChecked && !isNaN(new Date(lastChecked).getTime()) ? fmtUtc(lastChecked) : "Unavailable";
-    var facts = '<div class="sub">Uptime</div><dl class="facts"><div class="fact"><dt>Last 24 hours</dt><dd>' + up2(p.uptimeDay) + '</dd></div><div class="fact"><dt>Last 7 days</dt><dd>' + up2(p.uptimeWeek) + '</dd></div><div class="fact"><dt>Last 30 days</dt><dd>' + up2(p.uptimeMonth) + '</dd></div><div class="fact"><dt>Last year</dt><dd>' + up2(p.uptimeYear) + '</dd></div><div class="fact"><dt>Last monitor check</dt><dd>' + esc(checkedAt) + "</dd></div></dl>";
+    var since = (state.meta[p.slug] || {}).startTime;
+    var fact = function (label, value) { return '<div class="fact"><dt>' + label + "</dt><dd>" + esc(value) + "</dd></div>"; };
+    var facts = '<div class="sub">Uptime</div><dl class="facts">' + fact("Last 24 hours", fmtPct(uptimeToday(p))) + fact("Last 7 days", fmtPct(sumUptime(days.slice(-7)))) + fact("Last 30 days", fmtPct(sumUptime(days.slice(-30)))) + fact("Last 90 days", fmtPct(up)) +
+      (since ? fact("Monitored since", new Date(since).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })) : "") + "</dl>";
     var maintenanceHtml = maintenance.map(function (m) {
       return '<div class="maintenance-note"><strong>Maintenance in progress</strong><p>' + esc(m.inc.title) + '</p><p>Started ' + esc(fmtLocal(m.start)) + ' &middot; expected to end ' + esc(fmtLocal(m.end)) + '</p><a href="' + esc(m.inc.url) + '" target="_blank" rel="noopener">Maintenance details</a></div>';
     }).join("");
     var visit = visitInfo(p);
     return '<article class="svc" data-slug="' + esc(p.slug) + '" data-s="' + ps.s + '">' +
-      '<div class="svc-top"><button class="svc-head" type="button" aria-expanded="' + open + '" aria-controls="b-' + esc(p.slug) + '">' + svg("chev", "chev") + iconHtml(p) +
-      '<span class="svc-name">' + esc(p.name) + "</span>" + (ps.flag ? '<span class="svc-flag">' + esc(ps.flag) + "</span>" : "") +
+      '<div class="svc-top"><button class="svc-head" type="button" aria-expanded="' + open + '" aria-controls="b-' + esc(p.slug) + '">' + iconHtml(p) +
+      '<span class="svc-name">' + esc(display(p.name)) + '<span class="svc-flag">' + esc(ps.flag || "Operational") + "</span></span>" +
       (maintenance.length ? '<span class="svc-maint-flag">Maintenance</span>' : "") +
-      '<span class="svc-up">' + (up == null ? "No data" : fmtPct(up) + " uptime") + "</span></button>" +
+      '<span class="svc-up">' + (up == null ? "No data" : fmtPct(up) + ' <span class="svc-up-word">uptime</span>') + "</span>" + svg("chev", "chev") + "</button>" +
       (visit ? '<a class="svc-visit" href="' + esc(visit.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(visit.label + " (opens in a new tab)") + '" title="' + esc(visit.label) + '">' + svg("ext") + "</a>" : "") + "</div>" +
-      '<div class="svc-bar">' + barHtml(days) + '<div class="bar-labels"><span>90 days ago</span><span>Today</span></div></div>' +
+      '<div class="svc-bar">' + barHtml(days) + '</div>' +
       '<div class="svc-body" id="b-' + esc(p.slug) + '"' + (open ? "" : " hidden") + ">" + aboutHtml(p) + maintenanceHtml + months + regionHtml + launcherHtml + chart + facts +
       (cfg.maxResponseTime ? '<p class="note">Counted as degraded when a response takes longer than ' + cfg.maxResponseTime + " ms.</p>" : "") + "</div></article>";
   }
 
   function icsDate(d) { return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
-  function icsEsc(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+  function icsEsc(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
 
   function icsEvent(m) {
     return ["BEGIN:VEVENT", "UID:maintenance-" + m.inc.id + "@" + location.host, "DTSTAMP:" + icsDate(new Date()), "DTSTART:" + icsDate(m.start), "DTEND:" + icsDate(m.end),
@@ -726,7 +763,7 @@
       '<button class="inc-head" type="button" aria-expanded="' + isOpen + '" aria-controls="ib-' + inc.id + '" data-action="inc">' + svg("chev", "chev") + '<span class="inc-title">' + esc(inc.title) + '</span><span class="inc-state">' + esc(label) +
       '<a href="' + esc(inc.url) + '" target="_blank" rel="noopener" aria-label="Open on GitHub" data-stop="1">' + svg("ext") + "</a></span></button>" +
       '<div class="inc-body" id="ib-' + inc.id + '"' + (isOpen ? "" : " hidden") + ">" +
-      (inc.services.length ? '<div class="chips">' + inc.services.map(function (n) { return '<span class="chip">' + esc(n) + "</span>"; }).join("") + "</div>" : "") +
+      (inc.services.length ? '<div class="chips">' + inc.names.map(function (n) { return '<span class="chip">' + esc(n) + "</span>"; }).join("") + "</div>" : "") +
       '<div class="inc-updates">' + updatesHtml(updatesFor(inc, comments)) + "</div>" +
       (m && inc.description ? '<p class="upd-text" style="margin-top:1rem">' + esc(inc.description) + "</p>" : "") +
       (m ? '<p class="upd-time" style="margin-top:.75rem">Local time: ' + esc(fmtLocal(m.start)) + " to " + esc(fmtLocal(m.end)) + " &middot; <span data-countdown=\"" + inc.id + '">' + esc(countdown(m)) + "</span></p>" + calActions(m) : "") +
@@ -738,15 +775,35 @@
     return [{ name: "Services", services: state.model.parents.map(function (p) { return p.slug; }) }];
   }
 
+  function checkedText() {
+    return state.lastCheck ? "Last checked " + ago(state.lastCheck) : "Page refreshed " + ago(state.fetchedAt);
+  }
+
+  function noteCheck(iso) {
+    var t = new Date(iso).getTime();
+    if (!isNaN(t) && t > (state.lastCheck || 0)) state.lastCheck = t;
+  }
+
+  function groupHead(name) {
+    return '<div class="group-head"><h2 class="group-title">' + esc(name) + "</h2><span>Last 90 days</span></div>";
+  }
+
+  function recentHtml(incs) {
+    var from = Date.now() - 14 * 86400000;
+    var recent = incs.filter(function (i) { return !i.open && !i.limited && new Date(i.closed || i.created).getTime() > from; });
+    return '<div class="group-head"><h2 class="group-title">Recent incidents</h2><a href="#/history">Full history</a></div>' +
+      (recent.length ? '<div class="rows">' + recent.slice(0, 5).map(historyRow).join("") + "</div>" : '<div class="empty">No incidents in the last 14 days.</div>');
+  }
+
   function renderOverview() {
     var M = state.model;
     var ov = overall();
     var incs = incidentList();
-    var active = incs.filter(function (i) { return i.open && !i.maintenance; });
+    var active = incs.filter(function (i) { return i.open && !i.maintenance && !i.limited; });
     var now = Date.now();
     var maint = maintItems().filter(function (m) { return m.inc.open && m.end.getTime() > now && m.start.getTime() < now + 7 * 86400000; });
 
-    var html = '<div class="view"><div class="summary" data-s="' + ov.s + '"><span class="summary-dot"></span><div><h1>' + esc(ov.title) + '</h1><p class="summary-meta">' + (ov.text ? esc(ov.text) + '<span class="sep">&middot;</span>' : "") + '<span id="updated">Page refreshed ' + esc(ago(state.fetchedAt)) + '</span><span class="sep">&middot;</span><button class="link-btn" type="button" data-action="refresh">Refresh</button></p></div></div>';
+    var html = '<div class="view"><div class="summary" data-s="' + ov.s + '"><span class="summary-dot"></span><div><h1>' + esc(ov.title) + '</h1><p class="summary-meta">' + (ov.text ? esc(ov.text) + '<span class="sep">&middot;</span>' : "") + '<span id="updated">' + esc(checkedText()) + '</span><span class="sep">&middot;</span><button class="link-btn" type="button" data-action="refresh">Refresh</button></p></div></div>';
 
     if (state.incidentsFailed && !state.incidents) {
       html += '<p class="notice block">Incident details are unavailable right now. Check <a href="https://github.com/' + REPO + '/issues">GitHub</a> for updates.</p>';
@@ -759,11 +816,13 @@
     groupList().forEach(function (g) {
       var sites = (g.services || g.slugs || []).map(function (key) { return M.parents.filter(function (s) { return s.slug === key || s.name === key; })[0]; }).filter(Boolean);
       sites.forEach(function (s) { used[s.slug] = true; });
-      if (sites.length) html += '<h2 class="group-title">' + esc(g.name) + '</h2><div class="rows">' + sites.map(serviceRow).join("") + "</div>";
+      if (sites.length) html += groupHead(g.name) + '<div class="rows">' + sites.map(serviceRow).join("") + "</div>";
     });
     var rest = M.parents.filter(function (s) { return !used[s.slug]; });
-    if (rest.length) html += '<h2 class="group-title">Other</h2><div class="rows">' + rest.map(serviceRow).join("") + "</div>";
-    html += '<div class="legend"><span class="key"><i style="background:var(--ok)"></i>No downtime</span><span class="key"><i style="background:var(--warn)"></i>Under 1 hour down</span><span class="key"><i style="background:var(--bad)"></i>1 hour or more down</span><span class="key"><i style="background:var(--nodata)"></i>No data</span></div><p class="note uptime-disclaimer">Uptime includes failed checks during planned maintenance.</p></div>';
+    if (rest.length) html += groupHead("Other") + '<div class="rows">' + rest.map(serviceRow).join("") + "</div>";
+    html += '<div class="legend"><span class="key"><i style="background:var(--ok)"></i>No downtime</span><span class="key"><i style="background:var(--warn)"></i>Under 1 hour down</span><span class="key"><i style="background:var(--bad)"></i>1 hour or more down</span><span class="key"><i style="background:var(--nodata)"></i>No data</span></div></div>';
+    if (state.incidents) html += recentHtml(incs);
+    html += "</div>";
 
     app.innerHTML = html;
     M.parents.forEach(function (p) { if (isOpen(p)) renderChart(p.slug); });
@@ -777,16 +836,16 @@
 
   function historyRow(inc) {
     var dur = inc.closed ? fmtDuration((new Date(inc.closed) - new Date(inc.created)) / 60000) : null;
-    var end = inc.maintenance ? { t: "Maintenance", s: "info" } : inc.open ? { t: "Ongoing", s: "bad" } : { t: "Resolved", s: "ok" };
-    var affected = inc.services.length ? " &middot; " + esc(inc.services.join(", ")) : "";
+    var end = inc.maintenance ? { t: "Maintenance", s: "info" } : inc.limited ? { t: "Not an outage", s: "info" } : inc.open ? { t: "Ongoing", s: "bad" } : { t: "Resolved", s: "ok" };
+    var affected = inc.services.length ? " &middot; " + esc(inc.names.join(", ")) : "";
     return '<article class="hist" data-id="' + inc.id + '"><button class="hist-head" type="button" aria-expanded="false" aria-controls="h-' + inc.id + '" data-action="hist">' + svg("chev", "chev") +
-      '<div class="hist-main"><div class="hist-title">' + esc(inc.title) + '</div><div class="hist-sub">' + esc(fmtUtc(inc.created)) + (dur ? " &middot; " + esc(dur) : "") + affected + '</div></div><span class="hist-end" data-s="' + end.s + '">' + end.t + '</span></button>' +
+      '<div class="hist-main"><div class="hist-title">' + esc(inc.title) + '</div><div class="hist-sub">' + esc(fmtUtc(inc.created)) + (dur ? " &middot; about " + esc(dur) : "") + affected + '</div></div><span class="hist-end" data-s="' + end.s + '">' + end.t + '</span></button>' +
       '<div class="hist-body" id="h-' + inc.id + '" hidden><div class="hist-updates"></div></div></article>';
   }
 
   function renderHistory() {
     var incs = incidentList();
-    var html = '<div class="view"><div class="page-head"><h1>Incident history</h1><p>Past outages and maintenance, newest first.</p></div>';
+    var html = '<div class="view"><div class="page-head"><h1>Incident history</h1><p>Past outages and maintenance, newest first. Times come from automated checks, so they are approximate.</p></div>';
     if (state.incidentsFailed && !state.incidents) {
       html += '<p class="notice block">History is unavailable right now. You can still read it on <a href="https://github.com/' + REPO + '/issues?q=is%3Aissue">GitHub</a>.</p>';
     } else if (!incs.length) {
@@ -987,7 +1046,7 @@
     state.loading = true;
     var tasks = [getJson([RAW, "data/summary.json"]).then(function (s) { state.summary = s; state.fetchedAt = Date.now(); })];
     if (initial) {
-      tasks.push(getJson("data/meta.json").then(function (m) { state.meta = m; }).catch(function () { }));
+      tasks.push(getJson("data/meta.json").then(function (m) { state.meta = m; Object.keys(m).forEach(function (k) { noteCheck(m[k].lastUpdated); }); }).catch(function () { }));
       tasks.push(getJson("groups.json").then(function (g) { if (Array.isArray(g) && g.length) state.groups = g; }).catch(function () { }));
       tasks.push(getJson("data/config.json").then(function (c) { state.config = c; }).catch(function () { }));
     }
@@ -995,10 +1054,16 @@
       tasks.push(getJson("data/response.json").then(function (r) { state.series = r; state.seriesAt = Date.now(); }).catch(function () { state.seriesAt = Date.now(); }));
     }
     tasks.push(getJson("https://conscherry.com/api/launcher/status", 5000).then(function (l) { state.launcher = l; }).catch(function () { state.launcher = null; }));
-    tasks.push(getJson([API + "/issues?state=all&per_page=100&sort=created&direction=desc", "data/incidents.json"]).then(function (i) {
+    if (Date.now() - state.githubAt > GITHUB_MS || state.incidentsFailed) {
+      state.githubAt = Date.now();
+      tasks.push(getJson([API + "/actions/workflows/uptime.yml/runs?per_page=1&status=success", "data/checks.json"]).then(function (r) {
+        noteCheck(r.lastCheck || (r.workflow_runs && r.workflow_runs[0] && r.workflow_runs[0].updated_at));
+      }).catch(function () { }));
+      tasks.push(getJson([API + "/issues?state=all&per_page=100&sort=created&direction=desc", "data/incidents.json"]).then(function (i) {
       state.incidents = i;
       state.incidentsFailed = false;
     }).catch(function () { state.incidentsFailed = true; }));
+    }
     return Promise.all(tasks).then(function () {
       buildModel();
       render();
@@ -1077,7 +1142,10 @@
       state.historyShown += PAGE_SIZE;
       renderHistory();
     } else if (act === "refresh") {
-      if (!state.loading) loadAll(false);
+      if (state.loading) return;
+      if (Date.now() - state.githubAt > 30000) state.githubAt = 0;
+      a.textContent = "Checking";
+      loadAll(false).then(function () { if (a.isConnected) a.textContent = "Refresh"; });
     } else if (act === "retry") {
       app.innerHTML = '<div class="skeleton" style="height:6rem;border-radius:.75rem"></div>';
       loadAll(true);
@@ -1182,7 +1250,7 @@
 
   setInterval(function () {
     var el = document.getElementById("updated");
-    if (el && state.fetchedAt) el.textContent = "Page refreshed " + ago(state.fetchedAt);
+    if (el && state.fetchedAt) el.textContent = checkedText();
     if (state.incidents) {
       var items = maintItems();
       app.querySelectorAll("[data-countdown]").forEach(function (n) {

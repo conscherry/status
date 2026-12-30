@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 
 const repo = process.env.GITHUB_REPOSITORY || "conscherry/status";
 const token = process.env.GITHUB_TOKEN || process.env.GH_PAT;
@@ -92,6 +92,7 @@ for (const [key, entry] of Object.entries(services)) {
     console.warn(`::warning file=web/services.json::"${key}" does not match any monitored service`);
     continue;
   }
+  if (entry.title) config[slug].title = String(entry.title);
   if (entry.description) config[slug].description = String(entry.description);
   if (entry.url) {
     let ok = false;
@@ -116,6 +117,13 @@ await mkdir(`${out}/icons`, { recursive: true });
 await Promise.all(
   Object.entries(iconSources).map(async ([slug, source]) => {
     try {
+      // "icons/name.png" is a ready-made square image in web/icons, already copied with the rest of the site.
+      if (/^icons\/[\w.-]+$/.test(source)) {
+        await access(`${out}/${source}`);
+        config[slug].icon = source;
+        config[slug].tile = true;
+        return;
+      }
       const url = new URL(source);
       if (url.protocol !== "https:") throw new Error("not https");
       const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -133,8 +141,9 @@ await Promise.all(
       await writeFile(`${out}/icons/${slug}.${ext}`, buf);
       config[slug].icon = `icons/${slug}.${ext}`;
     } catch (error) {
-      console.warn(`::warning::Icon for "${config[slug].name}" could not be copied (${error.message}); linking to ${source} instead`);
-      config[slug].icon = source;
+      const remote = /^https:/.test(source);
+      console.warn(`::warning::Icon for "${config[slug].name}" could not be copied (${error.message})${remote ? `; linking to ${source} instead` : ""}`);
+      if (remote) config[slug].icon = source;
     }
   }),
 );
@@ -217,6 +226,14 @@ async function gh(path) {
   });
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res.json();
+}
+
+// When the monitor last ran, for visitors who have used up GitHub's request limit.
+try {
+  const { workflow_runs: runs } = await gh("/actions/workflows/uptime.yml/runs?per_page=1&status=success");
+  await writeFile(`${out}/data/checks.json`, JSON.stringify({ lastCheck: runs[0]?.updated_at || null }));
+} catch (error) {
+  console.warn(`Last check time skipped: ${error.message}`);
 }
 
 let incidents = [];
